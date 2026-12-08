@@ -17,7 +17,16 @@
 }
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;background:var(--bg);color:var(--text);line-height:1.6;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
-.wrap{max-width:980px;margin:0 auto;padding:16px 16px 48px}
+.wrap{max-width:1280px;margin:0 auto;padding:16px 16px 48px}
+.layout{display:flex;flex-direction:column}
+.main-col{order:1;min-width:0}
+.side-col{order:2}
+@media(min-width:1024px){
+  .layout{display:grid;grid-template-columns:320px minmax(0,1fr);gap:24px;align-items:start}
+  .main-col,.side-col{order:0}
+  .side-col{position:sticky;top:16px}
+  .side-col .calc-sec{margin-top:0}
+}
 h1{font-size:26px;line-height:1.3;margin:8px 0 4px;letter-spacing:.01em}
 .lead{color:var(--muted);font-size:14px;margin:0 0 14px}
 .tabs{display:flex;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;position:sticky;top:8px;z-index:20;box-shadow:var(--shadow)}
@@ -63,6 +72,20 @@ legend{font-weight:900;font-size:15px;padding:0 6px}
 .sources{font-size:13px;color:var(--muted)}
 .sources a{color:var(--accent);font-weight:700}
 footer{font-size:12px;color:var(--muted);margin-top:28px;border-top:1px solid var(--line);padding-top:14px}
+.calc-sec{margin:28px 0 0}
+.calc-sec h2{font-size:19px;margin:0 0 4px}
+.calc-sec .calc-lead{color:var(--muted);font-size:13px;margin:0 0 12px}
+.calc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:var(--shadow);max-width:420px}
+.calc-display{background:var(--input-bg);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px;text-align:right;min-height:84px;display:flex;flex-direction:column;justify-content:flex-end}
+.calc-expr{font-size:13px;color:var(--muted);min-height:20px;word-break:break-all}
+.calc-value{font-size:34px;font-weight:800;line-height:1.2;word-break:break-all}
+.calc-keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.calc-keys button{min-height:56px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--text);font-size:19px;font-weight:700;cursor:pointer;padding:6px}
+.calc-keys button:active{filter:brightness(.94)}
+.calc-keys button.fn{background:var(--card);color:var(--accent);font-size:16px}
+.calc-keys button.op{background:var(--accent-soft);color:var(--accent);font-size:22px}
+.calc-keys button.eq{background:var(--accent);color:#fff;font-size:24px}
+@media(prefers-color-scheme:dark){.calc-keys button.eq{color:#06201c}}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -71,6 +94,43 @@ footer{font-size:12px;color:var(--muted);margin-top:28px;border-top:1px solid va
 <h1>AION2 ダメージ計算</h1>
 <p class="lead">数値を入れるだけで最終ダメージをブラウザ内で即時計算します。サーバーへの保存は行わず、再読み込みで入力は初期値に戻ります。</p>
 
+<div class="layout">
+<aside class="side-col">
+<!-- ============ CALCULATOR ============ -->
+<section class="calc-sec" aria-labelledby="calc-heading">
+  <h2 id="calc-heading">電卓</h2>
+  <p class="calc-lead">ダメージ計算とは独立した四則演算用の電卓です。入力の途中でちょっとした計算をしたいときに使えます。</p>
+  <div class="calc">
+    <div class="calc-display" aria-live="polite">
+      <div class="calc-expr" id="calc-expr">&nbsp;</div>
+      <div class="calc-value" id="calc-display">0</div>
+    </div>
+    <div class="calc-keys" id="calc-keys">
+      <button type="button" class="fn" data-act="clear" aria-label="クリア">C</button>
+      <button type="button" class="fn" data-act="sign" aria-label="符号切替">±</button>
+      <button type="button" class="fn" data-act="percent" aria-label="パーセント">%</button>
+      <button type="button" class="op" data-op="/" aria-label="割る">÷</button>
+      <button type="button" data-digit="7">7</button>
+      <button type="button" data-digit="8">8</button>
+      <button type="button" data-digit="9">9</button>
+      <button type="button" class="op" data-op="*" aria-label="掛ける">×</button>
+      <button type="button" data-digit="4">4</button>
+      <button type="button" data-digit="5">5</button>
+      <button type="button" data-digit="6">6</button>
+      <button type="button" class="op" data-op="-" aria-label="引く">−</button>
+      <button type="button" data-digit="1">1</button>
+      <button type="button" data-digit="2">2</button>
+      <button type="button" data-digit="3">3</button>
+      <button type="button" class="op" data-op="+" aria-label="足す">＋</button>
+      <button type="button" data-digit="0">0</button>
+      <button type="button" data-act="decimal" aria-label="小数点">.</button>
+      <button type="button" class="fn" data-act="back" aria-label="1文字削除">⌫</button>
+      <button type="button" class="eq" data-act="equals" aria-label="イコール">＝</button>
+    </div>
+  </div>
+</section>
+</aside>
+<div class="main-col">
 <div class="tabs" role="tablist" aria-label="計算式モード">
   <button id="tab-global" role="tab" aria-selected="true" aria-controls="panel-global">グローバル検証式</button>
   <button id="tab-kanon" role="tab" aria-selected="false" aria-controls="panel-kanon">Kanon式</button>
@@ -147,14 +207,14 @@ footer{font-size:12px;color:var(--muted);margin-top:28px;border-top:1px solid va
 
   <div class="actions"><button type="button" id="g-reset">入力をリセット</button></div>
   <p class="formula">実攻撃力 = ((装備攻撃力 × (1＋武器ブースト%) × (1＋封魂石増幅%)) ＋ 追加攻撃力) × (1＋攻撃力増加%) ＋ PvE攻撃力 ＋ ボス攻撃力 ＋ 封魂石追加ダメージ<br>基礎ダメージ = 実攻撃力 × スキル係数 ＋ スキル追加ダメージ ＋ 前方/後方攻撃力 − 防御係数 × max(0, 防御力 − 貫通)<br>最終（1ヒット） = 基礎ダメージ ÷ ヒット数 × (1＋(ダメ増幅＋PvE増幅＋ボス増幅−耐性)%) × (1＋前方/後方増幅%) × レベル係数 × クリティカル倍率 × 強打 × マルチヒット</p>
-  <p class="sources">出典：<a href="https://aion2maps.com/guides/how-damage-works/" target="_blank" rel="noopener">aion2maps — How damage works</a>／<a href="https://thegameswiki.com/aion-2/wiki/damage-formula-and-stat-efficiency" target="_blank" rel="noopener">thegameswiki — Damage Formula</a>／<a href="https://aion2.grimvane.app/companion/wiki/combat-and-systems/" target="_blank" rel="noopener">grimvane — Combat mechanics</a>／<a href="https://www.loseii.com/aion2-damage-math/" target="_blank" rel="noopener">loseii — Aion 2 Damage Math</a>／<a href="https://x.com/GondaTera/status/2129853360610423247" target="_blank" rel="noopener">元のポスト（@GondaTera）</a></p>
+  <p class="sources">出典：<a href="https://aion2maps.com/guides/how-damage-works/" target="_blank" rel="noopener">aion2maps — How damage works</a>／<a href="https://thegameswiki.com/aion-2/wiki/damage-formula-and-stat-efficiency" target="_blank" rel="noopener">thegameswiki — Damage Formula</a>／<a href="https://aion2.grimvane.app/companion/wiki/combat-and-systems/" target="_blank" rel="noopener">grimvane — Combat mechanics</a>／<a href="https://www.loseii.com/aion2-damage-math/" target="_blank" rel="noopener">loseii — Aion 2 Damage Math</a></p>
 </section>
 
 <!-- ============ KANON ============ -->
 <section id="panel-kanon" role="tabpanel" aria-labelledby="tab-kanon" hidden>
   <div class="note">
     <h2>このモードについて</h2>
-    <p>韓国・台湾サーバーの実測検証で広まったコミュニティ標準式（Kanon式）です。<strong>元のXポストに載っていた式はこれです。NCSOFT公式の発表式ではありません。</strong></p>
+    <p>韓国・台湾サーバーの実測検証で広まったコミュニティ標準式（Kanon式）です。<strong>NCSOFT公式の発表式ではありません。</strong></p>
     <ul>
       <li>グローバル検証式とは、種族系・スキル特性強化の有無、前方/後方攻撃力の位置（こちらはスキル係数の前）、ヒット数での割り算・レベル係数の有無が異なります。</li>
       <li>マルチヒットの式中の位置は、検証勢全員が「唯一未検証」とする部分です。実態は確率で最大4回の追加ヒットという説が強いため、この位置の倍率は近似として扱ってください。</li>
@@ -220,6 +280,11 @@ footer{font-size:12px;color:var(--muted);margin-top:28px;border-top:1px solid va
   <p class="formula">最終ダメージ = ［［((装備攻撃力 × (1＋武器ブースト%) × マルチヒット × (1＋封魂石%)) ＋ 追加攻撃力) × (1＋攻撃力増加%) ＋ PvE攻撃力 ＋ ボス攻撃力 ＋ 種族攻撃力 ＋ 前方/後方攻撃力］ × スキル係数 ＋ スキル追加ダメージ − 防御係数 × max(0, 防御力 − 貫通)］ × (1＋(増幅プール合計 − 耐性)%) × クリティカル倍率 × 強打 × (1＋前方/後方増幅%) × スキル特性強化</p>
   <p class="sources">出典：<a href="https://aion2.fyi/guides/gear-upgrades-and-damage" target="_blank" rel="noopener">aion2.fyi — Kanon式全文（Gear upgrades and the damage formula）</a>／<a href="https://thegameswiki.com/aion-2/wiki/damage-formula-and-stat-efficiency" target="_blank" rel="noopener">thegameswiki — Damage Formula</a></p>
 </section>
+
+
+
+</div>
+</div>
 
 <footer>どちらの式もプレイヤーの実測検証に基づくコミュニティ式で、NCSOFT公式の発表式ではありません。最低ダメージの保証や最終ダメージの丸め規則は、調査時点で確認できていません。空欄は 0（倍率の欄は 1）として計算し、エラーで止まることはありません。</footer>
 </div>
@@ -346,6 +411,102 @@ footer{font-size:12px;color:var(--muted);margin-top:28px;border-top:1px solid va
     document.getElementById('k-crit').checked=true;
     calcK();
   });
+
+  // CALCULATOR (independent of the damage calculators)
+  (function(){
+    var disp=document.getElementById('calc-display');
+    var exprEl=document.getElementById('calc-expr');
+    var cur='0';        // current entry / displayed value as string
+    var acc=null;       // accumulated value (number) or null
+    var op=null;        // pending operator: '+','-','*','/'
+    var fresh=true;     // next digit starts a new entry
+    var OP_LABEL={'+':'+','-':'−','*':'×','/':'÷'};
+    function clean(n){
+      if(!isFinite(n)) return null;
+      return parseFloat(n.toPrecision(12));
+    }
+    function show(){
+      disp.textContent=cur;
+      if(op!==null && acc!==null){
+        exprEl.textContent=String(clean(acc))+' '+OP_LABEL[op];
+      } else {
+        exprEl.innerHTML='&nbsp;';
+      }
+    }
+    function apply(a,b,o){
+      if(o==='+') return a+b;
+      if(o==='-') return a-b;
+      if(o==='*') return a*b;
+      if(o==='/') return b===0 ? NaN : a/b;
+      return b;
+    }
+    function inputDigit(d){
+      if(fresh){ cur=d; fresh=false; }
+      else if(cur==='0'){ cur=d; }
+      else if(cur==='-0'){ cur='-'+d; }
+      else if(cur.replace(/[^0-9]/g,'').length<15){ cur+=d; }
+      show();
+    }
+    function inputDecimal(){
+      if(fresh){ cur='0.'; fresh=false; }
+      else if(cur.indexOf('.')===-1){ cur+='.'; }
+      show();
+    }
+    function setOperator(next){
+      var val=parseFloat(cur);
+      if(op!==null && acc!==null && !fresh){
+        var r=clean(apply(acc,val,op));
+        if(r===null || isNaN(r)){ resetCalc(); disp.textContent='エラー'; return; }
+        acc=r; cur=String(r);
+      } else if(acc===null){
+        acc=val;
+      }
+      op=next; fresh=true; show();
+    }
+    function equals(){
+      if(op===null || acc===null) return;
+      var val=parseFloat(cur);
+      var r=clean(apply(acc,val,op));
+      var exprStr=String(clean(acc))+' '+OP_LABEL[op]+' '+cur+' =';
+      if(r===null || isNaN(r)){ resetCalc(); disp.textContent='エラー'; exprEl.textContent=exprStr; return; }
+      cur=String(r); acc=null; op=null; fresh=true;
+      disp.textContent=cur; exprEl.textContent=exprStr;
+    }
+    function resetCalc(){
+      cur='0'; acc=null; op=null; fresh=true; show();
+    }
+    function backspace(){
+      if(fresh) return;
+      cur=cur.slice(0,-1);
+      if(cur===''||cur==='-'){ cur='0'; fresh=true; }
+      show();
+    }
+    function toggleSign(){
+      if(cur==='0') return;
+      cur = cur.charAt(0)==='-' ? cur.slice(1) : '-'+cur;
+      show();
+    }
+    function percent(){
+      var r=clean(parseFloat(cur)/100);
+      if(r===null || isNaN(r)) return;
+      cur=String(r); show();
+    }
+    document.getElementById('calc-keys').addEventListener('click',function(e){
+      var b=e.target.closest('button'); if(!b) return;
+      if(b.hasAttribute('data-digit')) inputDigit(b.getAttribute('data-digit'));
+      else if(b.hasAttribute('data-op')) setOperator(b.getAttribute('data-op'));
+      else {
+        var act=b.getAttribute('data-act');
+        if(act==='clear') resetCalc();
+        else if(act==='back') backspace();
+        else if(act==='sign') toggleSign();
+        else if(act==='percent') percent();
+        else if(act==='decimal') inputDecimal();
+        else if(act==='equals') equals();
+      }
+    });
+    show();
+  })();
 
   calcG(); calcK();
 })();
