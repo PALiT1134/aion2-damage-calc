@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>AION2 ダメージ計算（Web版）</title>
+<style>
+:root{
+  --bg:#f4f6f8; --card:#ffffff; --card2:#eef2f5; --text:#17212b; --muted:#5b6b7a; --line:#d7e0e7;
+  --accent:#0f766e; --accent2:#b45309; --accent-soft:#e6f4f1; --danger:#b91c1c;
+  --input-bg:#ffffff; --shadow:0 6px 24px rgba(15,40,50,.08);
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#0e141a; --card:#16202a; --card2:#1c2a36; --text:#e8eef3; --muted:#9db0bf; --line:#2b3d4d; --accent:#2dd4bf; --accent2:#fbbf24; --accent-soft:#12312d; --input-bg:#0f1a23; --shadow:0 6px 24px rgba(0,0,0,.35); }
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;background:var(--bg);color:var(--text);line-height:1.6;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+.wrap{max-width:980px;margin:0 auto;padding:16px 16px 48px}
+h1{font-size:26px;line-height:1.3;margin:8px 0 4px;letter-spacing:.01em}
+.lead{color:var(--muted);font-size:14px;margin:0 0 14px}
+.tabs{display:flex;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;position:sticky;top:8px;z-index:20;box-shadow:var(--shadow)}
+.tabs button{flex:1;min-height:48px;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--muted);font-weight:800;font-size:15px;cursor:pointer;padding:10px 6px}
+.tabs button[aria-selected="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+@media(prefers-color-scheme:dark){.tabs button[aria-selected="true"]{color:#06201c}}
+.note{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--accent2);border-radius:12px;padding:14px 16px;margin:16px 0;font-size:13.5px}
+.note h2{font-size:15px;margin:0 0 6px}
+.note ul{margin:6px 0 0;padding-left:18px}
+.note li{margin:3px 0}
+.note a{color:var(--accent);font-weight:700}
+.result{position:sticky;top:78px;z-index:15;background:var(--text);color:var(--bg);border-radius:16px;padding:16px;margin:16px 0;box-shadow:var(--shadow)}
+@media(prefers-color-scheme:dark){.result{background:#e8eef3;color:#0e141a}}
+.result .final-label{font-size:12px;font-weight:800;letter-spacing:.08em;opacity:.75}
+.result .final-value{font-size:38px;font-weight:900;line-height:1.1;word-break:break-all}
+.result-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+@media(min-width:700px){.result-grid{grid-template-columns:repeat(4,1fr)}}
+.rbox{background:rgba(127,127,127,.14);border-radius:10px;padding:10px 12px}
+.rbox .k{font-size:11px;font-weight:700;opacity:.75}
+.rbox .v{font-size:18px;font-weight:800;word-break:break-all}
+.seg{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:14px 0}
+.seg span{font-size:13px;font-weight:800;color:var(--muted)}
+.seg .pill{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px}
+.seg .pill button{min-height:40px;border:0;background:transparent;padding:6px 18px;border-radius:999px;font-weight:800;cursor:pointer;color:var(--muted)}
+.seg .pill button.on{background:var(--accent);color:#fff}
+@media(prefers-color-scheme:dark){.seg .pill button.on{color:#06201c}}
+fieldset{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:14px 14px 6px;margin:14px 0}
+legend{font-weight:900;font-size:15px;padding:0 6px}
+.grid{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:640px){.grid{grid-template-columns:1fr 1fr}}
+.field label{display:block;font-weight:800;font-size:14px;margin-bottom:4px}
+.field label .unit{color:var(--accent);font-size:12px}
+.field input[type="number"]{width:100%;min-height:48px;font-size:17px;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--input-bg);color:var(--text)}
+.field input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.field p{margin:4px 0 8px;font-size:12.5px;color:var(--muted);line-height:1.55}
+.check{display:flex;gap:10px;align-items:flex-start;background:var(--card2);border-radius:10px;padding:12px}
+.check input{width:22px;height:22px;margin-top:2px;flex:none}
+.check b{font-size:14px}
+.check p{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
+.actions{display:flex;gap:10px;margin:18px 0}
+.actions button{min-height:48px;padding:10px 20px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);font-weight:800;cursor:pointer;font-size:14px}
+.formula{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;background:var(--card2);border-radius:10px;padding:12px;overflow-wrap:anywhere;line-height:1.7}
+.sources{font-size:13px;color:var(--muted)}
+.sources a{color:var(--accent);font-weight:700}
+footer{font-size:12px;color:var(--muted);margin-top:28px;border-top:1px solid var(--line);padding-top:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>AION2 ダメージ計算</h1>
+<p class="lead">数値を入れるだけで最終ダメージをブラウザ内で即時計算します。サーバーへの保存は行わず、再読み込みで入力は初期値に戻ります。</p>
+
+<div class="tabs" role="tablist" aria-label="計算式モード">
+  <button id="tab-global" role="tab" aria-selected="true" aria-controls="panel-global">グローバル検証式</button>
+  <button id="tab-kanon" role="tab" aria-selected="false" aria-controls="panel-kanon">Kanon式</button>
+</div>
+
+<!-- ============ GLOBAL ============ -->
+<section id="panel-global" role="tabpanel" aria-labelledby="tab-global">
+  <div class="note">
+    <h2>このモードについて</h2>
+    <p>グローバル版で実証されている計算式のみに基づく計算機です。<strong>NCSOFT公式の発表式ではありません</strong>（公式はダメージ公式を公表していません）。主根拠はグローバル版実測の aion2maps の検証式です。</p>
+    <ul>
+      <li>種族攻撃力・種族ダメ増幅・スキル特性（スキルオプション）は、グローバル版の検証式に含まれないため除外しています。</li>
+      <li>Perfect（完璧）は武器ロールの置換という特殊処理のため対象外です。</li>
+      <li>PvPの防御係数は 0.05〜0.1 でソースが割れており未確定です。防御係数は直接編集できる形にしています（初期値 0.1）。</li>
+      <li>マルチヒットは本来「確率で最大4回の追加ヒット」という仕組みです。ここでは最後の独立乗数として置く近似です。</li>
+      <li>前方/後方攻撃力はスキル係数の後に加算する位置（aion2maps式）を採用しています。</li>
+    </ul>
+  </div>
+
+  <div class="result" aria-live="polite">
+    <div class="final-label">最終ダメージ（1ヒット）</div>
+    <div class="final-value" id="g-final">0</div>
+    <div class="result-grid">
+      <div class="rbox"><div class="k">① 実攻撃力</div><div class="v" id="g-step1">0</div></div>
+      <div class="rbox"><div class="k">② 基礎ダメージ</div><div class="v" id="g-step2">0</div></div>
+      <div class="rbox"><div class="k">③ 1ヒット分（割り算後）</div><div class="v" id="g-step3">0</div></div>
+      <div class="rbox"><div class="k">合計ダメージ（×ヒット数）</div><div class="v" id="g-total">0</div></div>
+    </div>
+  </div>
+
+  <div class="seg"><span>対戦区分（クリティカル基礎倍率に影響）</span>
+    <div class="pill" id="g-mode"><button type="button" data-v="pve" class="on">PvE（基礎1.5）</button><button type="button" data-v="pvp">PvP（基礎1.25）</button></div>
+  </div>
+
+  <form id="form-global" autocomplete="off">
+  <fieldset><legend>攻撃力の組み立て</legend><div class="grid">
+    <div class="field"><label for="g-equip">装備攻撃力</label><input type="number" inputmode="decimal" id="g-equip" placeholder="0"><p>武器・ガード・アクセサリーの攻撃力、霊魂刻印・マナストーン等の攻撃力の合計。ステータス画面の表示攻撃力とは別で、武器ダメージブーストが直接掛かる唯一の攻撃力です。</p></div>
+    <div class="field"><label for="g-wboost">武器ダメージブースト <span class="unit">%</span></label><input type="number" inputmode="decimal" id="g-wboost" placeholder="0"><p>装備攻撃力にだけ ×(1＋%/100) で掛かる独立した増幅。武器・ガードの魂刻ライン、デバニオンボード、ペット等から得ます。通常のダメージ増幅とは合算されません。</p></div>
+    <div class="field"><label for="g-shardamp">封魂石ダメージ増幅 <span class="unit">%</span></label><input type="number" inputmode="decimal" id="g-shardamp" placeholder="0"><p>封魂石（パワーシャード）有効時の増幅分。通常 +5%／上級・深淵 +10%。この式では装備攻撃力側に ×(1＋%/100) で掛かります。シャードを消費するスキルにのみ適用されます。</p></div>
+    <div class="field"><label for="g-bonus">追加攻撃力</label><input type="number" inputmode="decimal" id="g-bonus" placeholder="0"><p>レベル・職業の基礎値に、デバニオンや称号など装備以外の追加攻撃力を合算したフラット値。武器ブーストは掛かりませんが、攻撃力増加は掛かります。</p></div>
+    <div class="field"><label for="g-atkinc">攻撃力増加 <span class="unit">%</span></label><input type="number" inputmode="decimal" id="g-atkinc" placeholder="0"><p>（装備攻撃力×ブースト類＋追加攻撃力）全体に ×(1＋%/100) で掛かる最終段の倍率。威力（Might）・破壊[ジケル]・突破・霊魂刻印・防具ライン等の合算です。</p></div>
+    <div class="field"><label for="g-pveatk">PvE攻撃力</label><input type="number" inputmode="decimal" id="g-pveatk" placeholder="0"><p>PvE対象にのみ効くフラット攻撃力。攻撃力増加の後に加算され、どの%倍率も受けないため1ポイントの価値は低めです。装備ラインやデバニオンから得ます。</p></div>
+    <div class="field"><label for="g-bossatk">ボス攻撃力</label><input type="number" inputmode="decimal" id="g-bossatk" placeholder="0"><p>ボス種別モンスターにのみ効くフラット攻撃力。扱いはPvE攻撃力と同じで、訓練用かかし（ボスではない）には無効です。</p></div>
+    <div class="field"><label for="g-shardadd">封魂石追加ダメージ</label><input type="number" inputmode="decimal" id="g-shardadd" placeholder="0"><p>封魂石のフラット追加分（通常 +10／上級 +20）。増幅%とは別成分で、攻撃力増加の後に加算されます。</p></div>
+  </div></fieldset>
+
+  <fieldset><legend>スキル・対象の防御</legend><div class="grid">
+    <div class="field"><label for="g-skillcoef">スキル係数 <span class="unit">倍率</span></label><input type="number" inputmode="decimal" step="any" id="g-skillcoef" data-mult="1" placeholder="1"><p>スキル固有の「攻撃力の何%をダメージにするか」。ツールチップの「218% of Attack」は 2.18 と入力します。空欄は1として扱います。</p></div>
+    <div class="field"><label for="g-skilladd">スキル追加ダメージ</label><input type="number" inputmode="decimal" id="g-skilladd" placeholder="0"><p>スキルの固定ダメージ（ツールチップの「1,327＋」の部分）。スキルレベルで成長し、攻撃力×係数の後に加算され、その後の増幅を受けます。</p></div>
+    <div class="field"><label for="g-fbatk">前方 / 後方攻撃力</label><input type="number" inputmode="decimal" id="g-fbatk" placeholder="0"><p>対象の前方／後方から当てた時にだけ加わるフラット攻撃力。グローバル検証式ではスキル係数の後に加算します（韓国系の式とは位置が異なります）。後方ヒットはブロックも無視します。</p></div>
+    <div class="field"><label for="g-def">防御力（対象）</label><input type="number" inputmode="decimal" id="g-def" placeholder="0"><p>対象の防御力。防御減少デバフ適用後の値を入れてください。貫通で0未満にはなりません。</p></div>
+    <div class="field"><label for="g-pen">貫通</label><input type="number" inputmode="decimal" id="g-pen" placeholder="0"><p>対象の防御力を1:1で相殺するフラット値。実質「貫通10あたり基礎ダメージ+1」で、攻撃力やスキル係数の影響を受けず、スキル毎に1回だけ効きます。防御を超えた分は無駄になります。</p></div>
+    <div class="field"><label for="g-defcoef">防御係数</label><input type="number" inputmode="decimal" step="any" id="g-defcoef" value="0.1"><p>PvEの標準は 0.1。PvPは 0.05〜0.1 で未確定のため、想定する値を直接入力してください。空欄は0として扱います。</p></div>
+    <div class="field"><label for="g-hits">ヒット数</label><input type="number" inputmode="decimal" id="g-hits" data-mult="1" value="1"><p>スキルのヒット数。基礎ダメージをこの数で割って1ヒット分を出します。防御の控除はヒット数に関係なくスキル毎に1回だけです。空欄・0は1として扱います。</p></div>
+  </div></fieldset>
+
+  <fieldset><legend>ダメージ増幅・レベル</legend><div class="grid">
+    <div class="field"><label for="g-dmgboost">ダメージ増幅 <span class="unit">%</span></label><input type="number" inputmode="decimal" id="g-dmgboost" placeholder="0"><p>最終ダメージを増幅する基本バケット。PvE／ボスダメ増幅と合算して1つの倍率になるため、積むほど1%の価値は下がります。巻物・防具ライン・デバニオン・バフ等、源泉は最も広いステータスです。</p></div>
+    <div class="field"><label for="g-pveboost">PvEダメ増幅 <span class="unit">%</span></label><input type="number" inputmode="decimal" id="g-pveboost" placeholder="0"><p>PvE対象にのみ適用される増幅。ダメージ増幅と同じバケットに合算されます。装備ポテンシャル、称号、パッシブスキル等から得ます。</p></div>
+    <div class="field"><label for="g-bossboost">ボスダメ増幅 <span class="unit">%</span></label><input type="number" inputmode="decimal" id="g-bossboost" placeholder="0"><p>ボスにのみ適用される増幅。同じバケットに合算され、かかしには無効です。</p></div>
+    <div class="field"><label for="g-resist">対象のダメージ耐性 <span class="unit">%</span></label><input type="number" inputmode="decimal" id="g-resist" placeholder="0"><p>対象（主にボス）が持つダメージ耐性。例：訓練用かかし10%、上位ボスでは60%超の例も報告されています。増幅プールの合計から差し引かれます。</p></div>
+    <div class="field"><label for="g-fbboost">前方 / 後方ダメ増幅 <span class="unit">%</span></label><input type="number" inputmode="decimal" id="g-fbboost" placeholder="0"><p>前方／後方からのヒットにのみ掛かる独立バケット。×(1＋%/100) で別に乗算されます。主にペットのGenusボードやマナストーンから得ます。</p></div>
+    <div class="field"><label for="g-level">レベル係数 <span class="unit">倍率</span></label><input type="number" inputmode="decimal" step="any" id="g-level" data-mult="1" value="1"><p>レベル差による減衰。同レベルなら1。対象が上回ると下がり、検証例ではLv45以降・対象が1レベル上毎に約−1%、Tier4ボスで ×0.7711 とされています。空欄は1として扱います。</p></div>
+  </div></fieldset>
+
+  <fieldset><legend>クリティカル・強打・マルチヒット</legend><div class="grid">
+    <div class="field"><label class="check" for="g-crit"><input type="checkbox" id="g-crit" checked><span><b>クリティカル発生</b><p>ONの時だけクリティカル倍率が掛かります。OFFの時は ×1 です。</p></span></label></div>
+    <div class="field"><label for="g-critboost">クリダメ増幅 <span class="unit">%</span></label><input type="number" inputmode="decimal" id="g-critboost" placeholder="0"><p>クリティカル時の倍率への加算分。基礎倍率（PvE 1.5／PvP 1.25）にそのまま足されます（例：10%なら 1.5→1.6）。肩防具ライン、Genus、デバニオン、クラスバフ等から得ます。</p></div>
+    <div class="field"><label for="g-critresist">対象のクリティカル耐性 <span class="unit">%</span></label><input type="number" inputmode="decimal" id="g-critresist" placeholder="0"><p>対象が持つクリティカルダメージ耐性。クリティカル倍率から差し引かれます。</p></div>
+    <div class="field"><label for="g-smite">強打 <span class="unit">倍率</span></label><input type="number" inputmode="decimal" step="any" id="g-smite" data-mult="1" value="1"><p>確率発動でそのヒットを2倍（PvE）／1.5倍（PvP）にする要素（ゲーム内表記は「強打」）。発動したヒットを計算する時は 2（PvPは1.5）、未発動は 1 を入れてください。</p></div>
+    <div class="field"><label for="g-multi">マルチヒット <span class="unit">倍率</span></label><input type="number" inputmode="decimal" step="any" id="g-multi" data-mult="1" value="1"><p>多段ヒット。実態は確率で最大4回の追加ヒット（各追加打は攻撃力比例）であり、ここでは最後の独立乗数として置く近似です。通常は1のままにしてください。</p></div>
+  </div></fieldset>
+  </form>
+
+  <div class="actions"><button type="button" id="g-reset">入力をリセット</button></div>
+  <p class="formula">実攻撃力 = ((装備攻撃力 × (1＋武器ブースト%) × (1＋封魂石増幅%)) ＋ 追加攻撃力) × (1＋攻撃力増加%) ＋ PvE攻撃力 ＋ ボス攻撃力 ＋ 封魂石追加ダメージ<br>基礎ダメージ = 実攻撃力 × スキル係数 ＋ スキル追加ダメージ ＋ 前方/後方攻撃力 − 防御係数 × max(0, 防御力 − 貫通)<br>最終（1ヒット） = 基礎ダメージ ÷ ヒット数 × (1＋(ダメ増幅＋PvE増幅＋ボス増幅−耐性)%) × (1＋前方/後方増幅%) × レベル係数 × クリティカル倍率 × 強打 × マルチヒット</p>
+  <p class="sources">出典：<a href="https://aion2maps.com/guides/how-damage-works/" target="_blank" rel="noopener">aion2maps — How damage works</a>／<a href="https://thegameswiki.com/aion-2/wiki/damage-formula-and-stat-efficiency" target="_blank" rel="noopener">thegameswiki — Damage Formula</a>／<a href="https://aion2.grimvane.app/companion/wiki/combat-and-systems/" target="_blank" rel="noopener">grimvane — Combat mechanics</a>／<a href="https://www.loseii.com/aion2-damage-math/" target="_blank" rel="noopener">loseii — Aion 2 Damage Math</a>／<a href="https://x.com/GondaTera/status/2129853360610423247" target="_blank" rel="noopener">元のポスト（@GondaTera）</a></p>
+</section>
+
+<!-- ============ KANON ============ -->
+<section id="panel-kanon" role="tabpanel" aria-labelledby="tab-kanon" hidden>
+  <div class="note">
+    <h2>このモードについて</h2>
+    <p>韓国・台湾サーバーの実測検証で広まったコミュニティ標準式（Kanon式）です。<strong>元のXポストに載っていた式はこれです。NCSOFT公式の発表式ではありません。</strong></p>
+    <ul>
+      <li>グローバル検証式とは、種族系・スキル特性強化の有無、前方/後方攻撃力の位置（こちらはスキル係数の前）、ヒット数での割り算・レベル係数の有無が異なります。</li>
+      <li>マルチヒットの式中の位置は、検証勢全員が「唯一未検証」とする部分です。実態は確率で最大4回の追加ヒットという説が強いため、この位置の倍率は近似として扱ってください。</li>
+      <li>防御係数は Kanon系の値（PvE 0.1／PvP 0.01）を対戦区分で自動で切り替えます。</li>
+    </ul>
+  </div>
+
+  <div class="result" aria-live="polite">
+    <div class="final-label">最終ダメージ（Kanon式）</div>
+    <div class="final-value" id="k-final">0</div>
+    <div class="result-grid">
+      <div class="rbox"><div class="k">① 基礎攻撃力</div><div class="v" id="k-step1">0</div></div>
+      <div class="rbox"><div class="k">② スキル適用後</div><div class="v" id="k-step2">0</div></div>
+      <div class="rbox"><div class="k">③ 防御減算後</div><div class="v" id="k-step3">0</div></div>
+      <div class="rbox"><div class="k">防御係数（現在）</div><div class="v" id="k-defcoef">0.1</div></div>
+    </div>
+  </div>
+
+  <div class="seg"><span>対戦区分</span>
+    <div class="pill" id="k-mode"><button type="button" data-v="pve" class="on">PvE（防御0.1／クリ1.5）</button><button type="button" data-v="pvp">PvP（防御0.01／クリ1.25）</button></div>
+  </div>
+
+  <form id="form-kanon" autocomplete="off">
+  <fieldset><legend>攻撃力の組み立て</legend><div class="grid">
+    <div class="field"><label for="k-equip">装備攻撃力</label><input type="number" inputmode="decimal" id="k-equip" placeholder="0"><p>武器・ガード・アクセサリーの攻撃力、霊魂刻印・マナストーン等の攻撃力の合計（プレイヤー造語 Pure Attack）。武器ダメージブーストが直接掛かる唯一の攻撃力です。</p></div>
+    <div class="field"><label for="k-wboost">武器ダメージブースト <span class="unit">%</span></label><input type="number" inputmode="decimal" id="k-wboost" placeholder="0"><p>装備攻撃力にだけ ×(1＋%/100) で掛かる独立バケット。武器・ガードの魂刻ライン、デバニオンボード、ペット等から得ます。</p></div>
+    <div class="field"><label for="k-multi">マルチヒット <span class="unit">倍率</span></label><input type="number" inputmode="decimal" step="any" id="k-multi" data-mult="1" value="1"><p>多段ヒット。Kanon式ではこの位置（装備攻撃力側）に置かれますが、<strong>式中の位置は唯一未検証の部分</strong>で、実態は確率で最大4回の追加ヒットという説が強いため近似です。通常は1。</p></div>
+    <div class="field"><label for="k-shard">封魂石 <span class="unit">%</span></label><input type="number" inputmode="decimal" id="k-shard" placeholder="0"><p>封魂石（パワーシャード）の増幅。通常 +5%／上級 +10%。Kanon式では ×(1＋%/100) の単一乗数として扱い、フラット追加分（+10/+20）は分離されていません。</p></div>
+    <div class="field"><label for="k-bonus">追加攻撃力</label><input type="number" inputmode="decimal" id="k-bonus" placeholder="0"><p>レベル・職業の基礎値＋デバニオン・称号等の追加攻撃力のフラット合算。武器ブーストは掛かりませんが攻撃力増加は掛かります。</p></div>
+    <div class="field"><label for="k-atkinc">攻撃力増加 <span class="unit">%</span></label><input type="number" inputmode="decimal" id="k-atkinc" placeholder="0"><p>（装備攻撃力×ブースト類＋追加攻撃力）全体に ×(1＋%/100) で掛かる倍率。威力・破壊[ジケル]・突破・霊魂刻印等の合算です。</p></div>
+    <div class="field"><label for="k-pveatk">PvE攻撃力</label><input type="number" inputmode="decimal" id="k-pveatk" placeholder="0"><p>PvE対象にのみ効くフラット攻撃力。攻撃力増加の後に加算され、%倍率は受けません。</p></div>
+    <div class="field"><label for="k-bossatk">ボス攻撃力</label><input type="number" inputmode="decimal" id="k-bossatk" placeholder="0"><p>ボスにのみ効くフラット攻撃力。加算位置はPvE攻撃力と同じで、かかしには無効です。</p></div>
+    <div class="field"><label for="k-speciesatk">種族攻撃力</label><input type="number" inputmode="decimal" id="k-speciesatk" placeholder="0"><p>特定のモンスター種族にのみ効くフラット攻撃力。種族毎に別ステータスとして存在し、加算位置はPvE／ボス攻撃力と同じ層です。グローバル検証式には含まれません。</p></div>
+    <div class="field"><label for="k-fbatk">前方 / 後方攻撃力</label><input type="number" inputmode="decimal" id="k-fbatk" placeholder="0"><p>前方／後方から当てた時に加わるフラット攻撃力。Kanon式ではスキル係数の前（攻撃力ブロック内）に加算します。グローバル検証式（係数の後）とは位置が異なります。</p></div>
+  </div></fieldset>
+
+  <fieldset><legend>スキル・対象の防御</legend><div class="grid">
+    <div class="field"><label for="k-skillcoef">スキル係数 <span class="unit">倍率</span></label><input type="number" inputmode="decimal" step="any" id="k-skillcoef" data-mult="1" placeholder="1"><p>スキル固有の倍率。「218% of Attack」なら 2.18。空欄は1として扱います。</p></div>
+    <div class="field"><label for="k-skilladd">スキル追加ダメージ</label><input type="number" inputmode="decimal" id="k-skilladd" placeholder="0"><p>スキルの固定ダメージ。係数適用後に加算され、防御減算とその後の増幅を受けます。</p></div>
+    <div class="field"><label for="k-def">防御力（対象）</label><input type="number" inputmode="decimal" id="k-def" placeholder="0"><p>対象の防御力（デバフ適用後）。貫通で0未満にはなりません。</p></div>
+    <div class="field"><label for="k-pen">貫通</label><input type="number" inputmode="decimal" id="k-pen" placeholder="0"><p>防御力を1:1で相殺。実質「貫通10あたり+1ダメージ」で、スキル毎に1回だけ効きます。防御を超えた分は無駄です。</p></div>
+  </div></fieldset>
+
+  <fieldset><legend>ダメージ増幅プール</legend><div class="grid">
+    <div class="field"><label for="k-dmgboost">ダメージ増幅 <span class="unit">%</span></label><input type="number" inputmode="decimal" id="k-dmgboost" placeholder="0"><p>基本の増幅。PvE／ボス／種族増幅と合算して1つのプールになります。</p></div>
+    <div class="field"><label for="k-pveboost">PvEダメ増幅 <span class="unit">%</span></label><input type="number" inputmode="decimal" id="k-pveboost" placeholder="0"><p>PvE対象にのみ適用。プールに合算されます。</p></div>
+    <div class="field"><label for="k-bossboost">ボスダメ増幅 <span class="unit">%</span></label><input type="number" inputmode="decimal" id="k-bossboost" placeholder="0"><p>ボスにのみ適用。プールに合算され、かかしには無効です。</p></div>
+    <div class="field"><label for="k-speciesboost">種族ダメ増幅 <span class="unit">%</span></label><input type="number" inputmode="decimal" id="k-speciesboost" placeholder="0"><p>特定種族にのみ適用される増幅。種族毎に別ステータスとして存在し、プールに合算されます。グローバル検証式には含まれません。</p></div>
+    <div class="field"><label for="k-resist">対象のダメージ耐性 <span class="unit">%</span></label><input type="number" inputmode="decimal" id="k-resist" placeholder="0"><p>対象が持つダメージ耐性。増幅プールの合計から差し引かれます。</p></div>
+  </div></fieldset>
+
+  <fieldset><legend>クリティカル・強打・方向・特性</legend><div class="grid">
+    <div class="field"><label class="check" for="k-crit"><input type="checkbox" id="k-crit" checked><span><b>クリティカル発生</b><p>ONの時だけクリティカル倍率が掛かります。OFFの時は ×1 です。</p></span></label></div>
+    <div class="field"><label for="k-critboost">クリダメ増幅 <span class="unit">%</span></label><input type="number" inputmode="decimal" id="k-critboost" placeholder="0"><p>基礎倍率（PvE 1.5／PvP 1.25）への加算分。例：10%で 1.5→1.6。非クリ時は無効です。</p></div>
+    <div class="field"><label for="k-critresist">対象のクリティカル耐性 <span class="unit">%</span></label><input type="number" inputmode="decimal" id="k-critresist" placeholder="0"><p>クリティカル倍率から差し引かれる対象側の耐性です。</p></div>
+    <div class="field"><label for="k-smite">強打 <span class="unit">倍率</span></label><input type="number" inputmode="decimal" step="any" id="k-smite" data-mult="1" value="1"><p>発動したヒットを2倍（PvE）／1.5倍（PvP）にする独立乗算（ゲーム内表記「強打」）。発動時は 2（PvPは1.5）、未発動は 1。</p></div>
+    <div class="field"><label for="k-fbboost">前方 / 後方ダメ増幅 <span class="unit">%</span></label><input type="number" inputmode="decimal" id="k-fbboost" placeholder="0"><p>方向条件のヒットにのみ掛かる独立バケット。×(1＋%/100) で別に乗算されます。</p></div>
+    <div class="field"><label for="k-specialty">スキル特性強化 <span class="unit">倍率</span></label><input type="number" inputmode="decimal" step="any" id="k-specialty" data-mult="1" value="1"><p>スキル特性（Specialty）オプションによるそのスキル個別の強化を、最後の独立乗数として置いたもの。実際のオプションはダメージ+%のほかクールダウン短縮・追加効果等さまざまで、一律の乗数として検証した独立ソースはありません。Kanon式由来の便宜的な表現です。通常は1。</p></div>
+  </div></fieldset>
+  </form>
+
+  <div class="actions"><button type="button" id="k-reset">入力をリセット</button></div>
+  <p class="formula">最終ダメージ = ［［((装備攻撃力 × (1＋武器ブースト%) × マルチヒット × (1＋封魂石%)) ＋ 追加攻撃力) × (1＋攻撃力増加%) ＋ PvE攻撃力 ＋ ボス攻撃力 ＋ 種族攻撃力 ＋ 前方/後方攻撃力］ × スキル係数 ＋ スキル追加ダメージ − 防御係数 × max(0, 防御力 − 貫通)］ × (1＋(増幅プール合計 − 耐性)%) × クリティカル倍率 × 強打 × (1＋前方/後方増幅%) × スキル特性強化</p>
+  <p class="sources">出典：<a href="https://aion2.fyi/guides/gear-upgrades-and-damage" target="_blank" rel="noopener">aion2.fyi — Kanon式全文（Gear upgrades and the damage formula）</a>／<a href="https://thegameswiki.com/aion-2/wiki/damage-formula-and-stat-efficiency" target="_blank" rel="noopener">thegameswiki — Damage Formula</a>／<a href="https://x.com/GondaTera/status/2129853360610423247" target="_blank" rel="noopener">元のポスト（@GondaTera）</a></p>
+</section>
+
+<footer>どちらの式もプレイヤーの実測検証に基づくコミュニティ式で、NCSOFT公式の発表式ではありません。最低ダメージの保証や最終ダメージの丸め規則は、調査時点で確認できていません。空欄は 0（倍率の欄は 1）として計算し、エラーで止まることはありません。</footer>
+</div>
+
+<script>
+(function(){
+  function num(id, isMult){
+    var el=document.getElementById(id);
+    if(!el) return isMult?1:0;
+    var v=(el.value||'').toString().trim();
+    if(v==='') return isMult?1:0;
+    var n=parseFloat(v);
+    if(isNaN(n)||!isFinite(n)) return isMult?1:0;
+    return n;
+  }
+  function fmt(n){
+    if(!isFinite(n)) n=0;
+    var r=Math.round(n*100)/100;
+    return r.toLocaleString('ja-JP',{maximumFractionDigits:2});
+  }
+  // Tabs
+  var tg=document.getElementById('tab-global'), tk=document.getElementById('tab-kanon');
+  var pg=document.getElementById('panel-global'), pk=document.getElementById('panel-kanon');
+  function setTab(which){
+    var isG = which==='global';
+    tg.setAttribute('aria-selected', isG?'true':'false');
+    tk.setAttribute('aria-selected', isG?'false':'true');
+    pg.hidden=!isG; pk.hidden=isG;
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  tg.addEventListener('click',function(){setTab('global');});
+  tk.addEventListener('click',function(){setTab('kanon');});
+
+  // Mode pills helper
+  function pill(id, cb){
+    var box=document.getElementById(id); var state='pve';
+    box.addEventListener('click',function(e){
+      var b=e.target.closest('button'); if(!b) return;
+      state=b.getAttribute('data-v');
+      var btns=box.querySelectorAll('button');
+      for(var i=0;i<btns.length;i++) btns[i].classList.toggle('on', btns[i]===b);
+      cb(state);
+    });
+    return function(){return state;};
+  }
+
+  // GLOBAL
+  var gMode='pve';
+  pill('g-mode', function(v){ gMode=v; calcG(); });
+  function calcG(){
+    var equip=num('g-equip'), wb=num('g-wboost'), shardAmp=num('g-shardamp'), bonus=num('g-bonus'), atkInc=num('g-atkinc');
+    var pveAtk=num('g-pveatk'), bossAtk=num('g-bossatk'), shardAdd=num('g-shardadd');
+    var skillCoef=num('g-skillcoef', true), skillAdd=num('g-skilladd'), fbAtk=num('g-fbatk');
+    var def=num('g-def'), pen=num('g-pen'), defCoef=num('g-defcoef');
+    var hits=num('g-hits', true); if(hits<=0) hits=1;
+    var dmg=num('g-dmgboost'), pveB=num('g-pveboost'), bossB=num('g-bossboost'), resist=num('g-resist');
+    var fbBoost=num('g-fbboost'), level=num('g-level', true);
+    var critOn=document.getElementById('g-crit').checked;
+    var critBoost=num('g-critboost'), critResist=num('g-critresist');
+    var smite=num('g-smite', true), multi=num('g-multi', true);
+    var real=((equip*(1+wb/100)*(1+shardAmp/100))+bonus)*(1+atkInc/100)+pveAtk+bossAtk+shardAdd;
+    var base=real*skillCoef + skillAdd + fbAtk - defCoef*Math.max(0, def-pen);
+    var oneHit=base/hits;
+    var pool=1+(dmg+pveB+bossB-resist)/100;
+    var fbMult=1+fbBoost/100;
+    var critBase=(gMode==='pvp')?1.25:1.5;
+    var critMult=critOn ? (critBase + critBoost/100 - critResist/100) : 1;
+    var finalOne=oneHit*pool*fbMult*level*critMult*smite*multi;
+    var total=finalOne*hits;
+    document.getElementById('g-step1').textContent=fmt(real);
+    document.getElementById('g-step2').textContent=fmt(base);
+    document.getElementById('g-step3').textContent=fmt(oneHit);
+    document.getElementById('g-final').textContent=fmt(finalOne);
+    document.getElementById('g-total').textContent=fmt(total);
+  }
+  document.getElementById('form-global').addEventListener('input', calcG);
+  document.getElementById('form-global').addEventListener('change', calcG);
+  document.getElementById('g-reset').addEventListener('click', function(){
+    var f=document.getElementById('form-global'); f.reset();
+    document.getElementById('g-defcoef').value='0.1';
+    document.getElementById('g-hits').value='1';
+    document.getElementById('g-level').value='1';
+    document.getElementById('g-smite').value='1';
+    document.getElementById('g-multi').value='1';
+    document.getElementById('g-crit').checked=true;
+    calcG();
+  });
+
+  // KANON
+  var kMode='pve';
+  pill('k-mode', function(v){ kMode=v; calcK(); });
+  function calcK(){
+    var equip=num('k-equip'), wb=num('k-wboost'), multi=num('k-multi', true), shard=num('k-shard');
+    var bonus=num('k-bonus'), atkInc=num('k-atkinc');
+    var pveAtk=num('k-pveatk'), bossAtk=num('k-bossatk'), spAtk=num('k-speciesatk'), fbAtk=num('k-fbatk');
+    var skillCoef=num('k-skillcoef', true), skillAdd=num('k-skilladd');
+    var def=num('k-def'), pen=num('k-pen');
+    var dmg=num('k-dmgboost'), pveB=num('k-pveboost'), bossB=num('k-bossboost'), spB=num('k-speciesboost'), resist=num('k-resist');
+    var critOn=document.getElementById('k-crit').checked;
+    var critBoost=num('k-critboost'), critResist=num('k-critresist');
+    var smite=num('k-smite', true), fbBoost=num('k-fbboost'), specialty=num('k-specialty', true);
+    var step1=((equip*(1+wb/100)*multi*(1+shard/100))+bonus)*(1+atkInc/100)+pveAtk+bossAtk+spAtk+fbAtk;
+    var step2=step1*skillCoef + skillAdd;
+    var defCoef=(kMode==='pvp')?0.01:0.1;
+    var step3=step2 - defCoef*Math.max(0, def-pen);
+    var pool=1+(dmg+pveB+bossB+spB-resist)/100;
+    var critBase=(kMode==='pvp')?1.25:1.5;
+    var critMult=critOn ? (critBase + critBoost/100 - critResist/100) : 1;
+    var fbMult=1+fbBoost/100;
+    var fin=step3*pool*critMult*smite*fbMult*specialty;
+    document.getElementById('k-step1').textContent=fmt(step1);
+    document.getElementById('k-step2').textContent=fmt(step2);
+    document.getElementById('k-step3').textContent=fmt(step3);
+    document.getElementById('k-defcoef').textContent=defCoef.toString();
+    document.getElementById('k-final').textContent=fmt(fin);
+  }
+  document.getElementById('form-kanon').addEventListener('input', calcK);
+  document.getElementById('form-kanon').addEventListener('change', calcK);
+  document.getElementById('k-reset').addEventListener('click', function(){
+    var f=document.getElementById('form-kanon'); f.reset();
+    document.getElementById('k-multi').value='1';
+    document.getElementById('k-smite').value='1';
+    document.getElementById('k-specialty').value='1';
+    document.getElementById('k-crit').checked=true;
+    calcK();
+  });
+
+  calcG(); calcK();
+})();
+</script>
+</body>
+</html>
